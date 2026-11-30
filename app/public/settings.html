@@ -61,6 +61,7 @@
       <div class="stat"><b>Lovense app</b><span id="sLovense">…</span></div>
       <div class="stat"><b>World of Warcraft</b><span id="sGame">…</span></div>
       <div class="stat"><b>Last event</b><span id="sLast">…</span></div>
+      <div class="stat"><b>PiShock</b><span id="sShock">…</span></div>
       <div class="stat"><b>Queue</b><span id="sQueue">…</span></div>
     </div>
     <div class="row"><button onclick="findToys()">Find toys</button><span id="toys"></span></div>
@@ -75,7 +76,7 @@
 
   <section class="card">
     <h2>Test</h2>
-    <p class="help">Each button plays that event's action, so you can feel it without playing. In game, <code>/ll test</code> checks the whole path (addon → screen → app → toy).</p>
+    <p class="help">Each button plays that event's action (toy and PiShock), so you can feel it without playing. In game, <code>/ll test</code> checks the whole path (addon → screen → app → toy).</p>
     <div class="row" id="gameTests"></div>
   </section>
 
@@ -116,6 +117,7 @@
         : 'Choose how to reach your toy in the settings below. <b>Lovense Remote:</b> connect your toy, turn on <b>Game Mode</b>, type its Local IP and Port into "1a. Lovense Remote", Save, then <b>Find toys</b>. <b>Intiface Central</b> (any brand): pick it under "How to reach your toy" and Save.' },
       { title: 'Install the LovenseLink addon', done: s.game.stripSeen, doneText: 'The addon is running in WoW.', how: 'Copy the <b>LovenseLink</b> folder into <code>World of Warcraft\\_forever_\\Interface\\AddOns</code>, then tick it in the AddOns list on the character screen.' },
       { title: 'Open World of Warcraft', done: s.game.capturing, doneText: 'WoW is being read.', how: 'Log in to a character. Windowed or fullscreen both work; WoW can be behind other windows but not minimized.' },
+      { title: 'Add a PiShock', optional: true, done: s.pishock.on && s.pishock.ready, doneText: 'PiShock is set up. Pick beep / vibrate / shock per event in "3. What happens in the game".', how: 'Open "1c. PiShock" below, enter your PiShock username, API key and share code, tick "Use PiShock" and Save. Shock is capped at 25% until you raise the limit.' },
       { title: 'Try it', optional: true, done: !!s.game.lastEvent, doneText: 'Events are coming through.', how: 'Type <code>/ll test</code> in the WoW chat. Your toy should buzz. Change strengths in "3. What happens in the game".' },
     ]);
     $('master').checked = s.enabled;
@@ -127,6 +129,7 @@
     $('sLast').textContent = g.lastEvent ? `${g.lastEvent} · ${new Date(g.lastEventAt).toLocaleTimeString()}` : 'nothing yet';
     const hint = g.capturing && !g.stripSeen ? g.status : '';
     $('hint').style.display = hint ? 'block' : 'none'; $('hint').textContent = hint;
+    $('sShock').innerHTML = s.pishock.on ? dot(s.pishock.status === 'OK' || s.pishock.status.startsWith('ready'), s.pishock.status) : 'off';
     $('sQueue').textContent = `${l.busy ? 'playing' : 'idle'} · ${l.queue} queued`;
     $('log').innerHTML = s.log.length ? s.log.map((x) => `<div class="${x.ok ? '' : 'bad'}"><time>${new Date(x.ts).toLocaleTimeString()}</time>${esc(x.label)}: ${esc(x.detail)}</div>`).join('') : 'Nothing yet.';
   }

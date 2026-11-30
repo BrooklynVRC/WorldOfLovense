@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { dataDir } from './runtime.js';
+import type { PiShockMode, PiShockRule } from './pishock.js';
 
 export const DATA_DIR = dataDir('WoWLovenseLink');
 const CONFIG_PATH = resolve(DATA_DIR, 'config.json');
@@ -19,7 +20,8 @@ export interface Action {
 export const act = (type: ActionType, strength: number, seconds: number, extra: Partial<Action> = {}): Action => ({
   type, function: 'Vibrate', strength, seconds, preset: 'pulse', pattern: '', patternStepMs: 300, ...extra,
 });
-const rule = (enabled: boolean, action: Action, scaleWithIntensity = false) => ({ enabled, scaleWithIntensity, action });
+const ps = (mode: PiShockMode = 'off', intensity = 10, duration = 1): PiShockRule => ({ mode, intensity, duration });
+const rule = (enabled: boolean, action: Action, scaleWithIntensity = false, pishock: PiShockRule = ps()) => ({ enabled, scaleWithIntensity, action, pishock });
 
 /** Event codes sent by the LovenseLink addon (must match LovenseLink.lua). */
 export const EVENTS: { code: number; key: EventKey; label: string }[] = [
@@ -48,15 +50,19 @@ export const DEFAULT_CONFIG = {
   output: 'lovense' as 'lovense' | 'intiface',
   intiface: { url: 'ws://127.0.0.1:12345', device: '' },
   lovense: { host: '127.0.0.1', port: 20010, https: false, toy: '', platform: 'WoW LovenseLink' },
+  pishock: {
+    enabled: false, username: '', apikey: '', shareCodes: '', name: 'WoW LovenseLink',
+    maxShockIntensity: 25, maxVibrateIntensity: 100, maxSeconds: 3, secondsBetweenShocks: 5,
+  },
   safety: { maxStrength: 20, maxSeconds: 30, queueMode: 'queue' as 'queue' | 'override' | 'ignore', maxQueue: 10 },
   game: { processName: 'Wow', checksPerSecond: 12 },
   events: {
-    test: rule(true, act('vibrate', 8, 2)),
+    test: rule(true, act('vibrate', 8, 2), false, ps('beep', 0, 1)),
     combat_start: rule(false, act('vibrate', 4, 1)),
     combat_end: rule(false, act('vibrate', 3, 1)),
-    damage: rule(true, act('vibrate', 14, 1), true),
-    low_health: rule(true, act('pattern', 14, 3, { pattern: '20;0;20;0;20;0', patternStepMs: 250 })),
-    died: rule(true, act('preset', 18, 6, { preset: 'earthquake' })),
+    damage: rule(true, act('vibrate', 14, 1), true, ps('vibrate', 40, 1)),
+    low_health: rule(true, act('pattern', 14, 3, { pattern: '20;0;20;0;20;0', patternStepMs: 250 }), false, ps('beep', 0, 1)),
+    died: rule(true, act('preset', 18, 6, { preset: 'earthquake' }), false, ps('shock', 10, 1)),
     resurrected: rule(false, act('preset', 8, 3, { preset: 'wave' })),
     level_up: rule(true, act('preset', 16, 8, { preset: 'fireworks' })),
     quest_done: rule(true, act('vibrate', 6, 2)),
@@ -66,7 +72,7 @@ export const DEFAULT_CONFIG = {
     honor_kill: rule(true, act('vibrate', 10, 2)),
     boss_pull: rule(true, act('vibrate', 6, 2)),
     boss_kill: rule(true, act('preset', 18, 10, { preset: 'fireworks' })),
-    wipe: rule(true, act('pattern', 16, 5, { pattern: '20;0;15;0;10;0' })),
+    wipe: rule(true, act('pattern', 16, 5, { pattern: '20;0;15;0;10;0' }), false, ps('shock', 15, 1)),
   },
 };
 export type Config = typeof DEFAULT_CONFIG;
@@ -117,6 +123,16 @@ export const HINTS: Record<string, unknown> = {
   'lovense.toy': { label: 'Toy ID', help: 'Blank = all connected toys.' },
   'lovense.platform': { advanced: true, label: 'Platform name' },
   safety: { label: '2. Safety limits', help: 'Hard limits that apply to everything.' },
+  pishock: { label: '1c. PiShock', closed: true, help: 'Optional, works alongside your toy. Get your API key from pishock.com → Account, and make a share code for your shocker (you can set its own limits there too). Each event below has a PiShock setting; nothing happens until you tick "Use PiShock".' },
+  'pishock.enabled': { label: 'Use PiShock' },
+  'pishock.username': { label: 'PiShock username' },
+  'pishock.apikey': { label: 'API key', secret: true },
+  'pishock.shareCodes': { label: 'Share code(s)', placeholder: 'e.g. 17519CD8GAP', help: 'Several shockers: separate the codes with commas.' },
+  'pishock.name': { advanced: true, label: 'Name shown in PiShock logs' },
+  'pishock.maxShockIntensity': { label: 'Max shock intensity (%)', min: 0, max: 100, step: 1, help: 'Hard cap for every shock. 0 = never shock.' },
+  'pishock.maxVibrateIntensity': { label: 'Max vibrate intensity (%)', min: 1, max: 100, step: 1 },
+  'pishock.maxSeconds': { label: 'Max seconds per command', min: 1, max: 15, step: 1 },
+  'pishock.secondsBetweenShocks': { label: 'Min seconds between shocks', min: 1, max: 600, step: 1, help: 'Shocks closer together than this are skipped.' },
   'safety.maxStrength': { label: 'Max strength cap', min: 0, max: 20, step: 1 },
   'safety.maxSeconds': { label: 'Max seconds per action', min: 1, max: 600 },
   'safety.queueMode': { label: 'When busy', options: [{ value: 'queue', label: 'Queue it' }, { value: 'override', label: 'Replace current' }, { value: 'ignore', label: 'Ignore new' }] },
@@ -124,7 +140,12 @@ export const HINTS: Record<string, unknown> = {
   'game.processName': { label: 'Game process name', help: 'WoW Forever: Wow. Restart the app after changing.' },
   'game.checksPerSecond': { label: 'Checks per second', min: 4, max: 30, step: 1 },
   events: { label: '3. What happens in the game', closed: true, help: 'What the toy does for each event the LovenseLink addon reports.' },
-  'events.*.scaleWithIntensity': { label: 'Scale with how big it was', help: 'For damage: the strength above is a hit that takes half your health; smaller hits are gentler, bigger ones stronger.' },
+  'events.*.enabled': { label: 'Toy reacts' },
+  'events.*.pishock': { label: 'PiShock' },
+  'events.*.pishock.mode': { label: 'PiShock', options: [{ value: 'off', label: 'Off' }, { value: 'beep', label: 'Beep' }, { value: 'vibrate', label: 'Vibrate' }, { value: 'shock', label: 'Shock' }] },
+  'events.*.pishock.intensity': { label: 'PiShock intensity (%)', min: 1, max: 100, step: 1, help: 'Capped by the limits in "1c. PiShock". Beep ignores it.' },
+  'events.*.pishock.duration': { label: 'PiShock seconds', min: 1, max: 15, step: 1 },
+  'events.*.scaleWithIntensity': { label: 'Scale with how big it was', help: 'For damage: the strength (and PiShock intensity) is what a hit that takes half your health feels like; smaller hits are gentler, bigger ones stronger.' },
 };
 for (const { key, label } of EVENTS) HINTS[`events.${key}`] = { label };
 for (const [k, v] of Object.entries(ACTION_HINTS)) HINTS[`events.*.action.${k}`] = v;
@@ -149,4 +170,13 @@ export function saveConfig(cfg: unknown): Config {
   const merged = merge(DEFAULT_CONFIG, cfg);
   writeFileSync(CONFIG_PATH, JSON.stringify(merged, null, 2));
   return merged;
+}
+
+/** The PiShock command for an addon event (null if PiShock does nothing for it). */
+export function pishockFor(cfg: Config, code: number, intensity: number) {
+  const ev = EVENTS.find((e) => e.code === code);
+  if (!ev) return null;
+  const r: Rule | undefined = cfg.events[ev.key];
+  if (!r?.pishock) return null;
+  return { label: ev.label, rule: r.pishock, scale: r.scaleWithIntensity ? intensity : null };
 }

@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { DATA_DIR, EVENTS, HINTS, actionFor, loadConfig, saveConfig, type Config } from './config.js';
+import { DATA_DIR, EVENTS, HINTS, actionFor, pishockFor, loadConfig, saveConfig, type Config } from './config.js';
+import { PiShock, pishockCommand } from './pishock.js';
 import { VERSION, captureExe, pauseIfPackaged, readAsset, showUi } from './runtime.js';
 import { Lovense } from './lovense.js';
 import { CornerCapture, readStrip, type Signal } from './strip.js';
@@ -7,6 +8,7 @@ import { HealthWatch } from './health.js';
 
 let config: Config = loadConfig();
 const toy = new Lovense(() => config);
+const shocker = new PiShock(() => config, toy.log);
 
 const localOrigins = () => [`http://localhost:${config.port}`, `http://127.0.0.1:${config.port}`];
 
@@ -32,6 +34,13 @@ function play(code: number, intensity: number) {
   if (!config.enabled) return;
   const a = actionFor(config, code, intensity);
   if (a) toy.play(a.action, a.label);
+  sendPiShock(code, intensity);
+}
+
+function sendPiShock(code: number, intensity: number, label?: string) {
+  const p = pishockFor(config, code, intensity);
+  const cmd = p && pishockCommand(config.pishock, p.rule, p.scale);
+  if (p && cmd) void shocker.send(cmd, label ?? p.label);
 }
 
 function onSignal(s: Signal) {
@@ -103,6 +112,7 @@ const server = createServer(async (req, res) => {
       case 'GET /api/status': return send(res, 200, {
         version: VERSION, dataDir: DATA_DIR,
         enabled: config.enabled,
+        pishock: { on: config.pishock.enabled, ready: shocker.ready, status: shocker.status },
         lovense: { lastError: toy.lastError, lastOk: toy.lastOk, busy: toy.busy, queue: toy.queueLength, output: config.output, status: toy.connectionStatus, ok: toy.connectionOk },
         game,
         log: toy.log.slice(0, 25),
@@ -122,6 +132,7 @@ const server = createServer(async (req, res) => {
         const r = config.events[ev.key];
         const a = actionFor({ ...config, events: { ...config.events, [ev.key]: { ...r, enabled: true } } }, ev.code, intensity ?? 10);
         if (a) toy.play(a.action, `test: ${a.label}`);
+        if (config.enabled) sendPiShock(ev.code, intensity ?? 10, `test: ${ev.label}`);
         return send(res, 200, { ok: true });
       }
       case 'POST /api/shutdown': {

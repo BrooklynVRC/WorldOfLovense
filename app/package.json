@@ -1,6 +1,6 @@
 {
   "name": "wow-lovenselink",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lovense / Intiface integration for World of Warcraft (Forever): a tiny addon shows game events as a colour strip, the app reads it from the screen and drives your toy.",
   "type": "module",
   "private": true,
@@ -10,7 +10,7 @@
     "dev": "tsx watch src/index.ts",
     "build:host": "dotnet build host/LovenseLinkHost.csproj -c Release -nologo -v q",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/strip.test.mjs test/intiface.test.mjs",
+    "test": "node --import tsx --test test/strip.test.mjs test/pishock.test.mjs test/intiface.test.mjs",
     "package": "node scripts/package.mjs"
   },
   "engines": {

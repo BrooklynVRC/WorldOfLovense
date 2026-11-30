@@ -1,6 +1,6 @@
 # WoW LovenseLink
 
-Your Lovense toy (or any toy Intiface Central supports) reacts to **World of Warcraft Forever**: taking damage, low health, dying, level ups, quest turn-ins, rare/epic/legendary loot, honorable kills, boss pulls, kills and wipes.
+Your Lovense toy (or any toy Intiface Central supports, and optionally a PiShock) reacts to **World of Warcraft Forever**: taking damage, low health, dying, level ups, quest turn-ins, rare/epic/legendary loot, honorable kills, boss pulls, kills and wipes.
 
 There are two parts:
 
@@ -45,6 +45,18 @@ The big **STOP** button in the app stops the toy immediately. Closing the app al
 WoW Forever uses the Midnight addon rules: addons can't read the combat log, and your exact health is hidden from them. So the addon puts your health in a small bar next to the strip (the same way your unit frame shows it, without the addon ever reading the number), and the app works out damage and low health by measuring that bar. Crits, killing blows and "killed by a player" need the combat log, so they aren't available.
 
 Every event has its own action (constant, preset, or custom pattern; strength 0–20; duration) under **3. What happens in the game**, plus global safety limits.
+
+## PiShock (optional)
+
+The app can also send beep, vibrate or shock to a [PiShock](https://pishock.com), alongside your toy or on its own.
+
+1. On pishock.com, copy your API key (Account), and make a share code for your shocker. You can set the share code's own max intensity and duration there too.
+2. In the app, open **1c. PiShock**, fill in your username, API key and share code (several shockers: separate the codes with commas), tick **Use PiShock** and Save.
+3. Every event under **3. What happens in the game** has a PiShock setting: Off, Beep, Vibrate or Shock, with intensity (%) and seconds. Damage scales with the size of the hit, like the toy.
+
+Defaults (only once PiShock is turned on): damage vibrates, low health beeps, dying and wipes give a short shock (10% and 15%, 1 second).
+
+Safety limits in **1c. PiShock** apply to everything: max shock intensity (25% to start; 0 = never shock), max vibrate intensity, max 3 seconds per command, and at least 5 seconds between shocks. A command that is already running can't be cancelled, so STOP only stops the toy. Keep durations short.
 
 ## Development
 
